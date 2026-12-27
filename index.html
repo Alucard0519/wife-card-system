@@ -1153,7 +1153,7 @@
           <h1 class="page-title" id="backup-title">数据备份</h1>
           <p>数据只在当前浏览器中，建议定期导出一份备份。</p>
         </div>
-        <div class="privacy-note" id="offline-info" data-release="offline-1">
+        <div class="privacy-note" id="offline-info" data-release="offline-2">
           <strong id="offline-status" role="status">正在检查离线缓存…</strong>
           <span id="install-tip">已有记录请先导出。用 Safari 分享 → 添加到主屏幕，再联网从桌面打开一次。若记录为空，请导入原备份。</span>
         </div>
@@ -1245,7 +1245,7 @@
       { key: "national", name: "全国卡", emoji: "🇨🇳", value: 16 },
       { key: "shanghai", name: "上海卡", emoji: "🏙️", value: 8 },
       { key: "longemont", name: "龙之梦卡", emoji: "🐉", value: 4 },
-      { key: "pants", name: "裤衩卡", emoji: "👖", value: 2 },
+      { key: "pants", name: "衣服卡", emoji: "👖", value: 2 },
       { key: "photo", name: "精拍卡", emoji: "📸", value: 1 }
     ];
     var ERROR_TYPES = ["陪伴问题", "沟通问题", "承诺未完成", "生活责任", "态度问题", "其他"];
@@ -1956,7 +1956,7 @@
               formatDate(record.timestamp) +
             '</time>' +
           '</div>' +
-          '<div class="history-title">' + escapeHtml(record.title) + '</div>' +
+          '<div class="history-title">' + escapeHtml(record.cardKey === "pants" && record.title === "消耗裤衩卡" ? "消耗衣服卡" : record.title) + '</div>' +
           '<p class="history-description">' + escapeHtml(description) + '</p>' +
           '<div class="history-stats">' +
             '<div class="history-stat"><span>卡片变化</span><strong class="' + (isAdd ? "plus" : "minus") + '">' +
