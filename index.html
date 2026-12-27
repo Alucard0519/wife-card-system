@@ -6,7 +6,16 @@
   <meta name="theme-color" content="#fff7f6">
   <meta name="format-detection" content="telephone=no">
   <title>老婆卡牌管理系统</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="老婆卡牌">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <style>
+    #offline-info { color: var(--rose-900); background: #fff1f4; border-color: var(--rose-200); line-height: 1.65; }
+    #offline-info[data-ready] strong { color: var(--success); }
+    #backup-reminder { width: 100%; text-align: left; margin-top: 12px; margin-bottom: 0; }
+    #backup-reminder[hidden] { display: none; }
     :root {
       color-scheme: light;
       --rose-900: #6f1730;
@@ -981,6 +990,7 @@
           <h2>当前卡包</h2>
           <span>自动逐级换算</span>
         </div>
+        <button type="button" class="privacy-note" data-route="backup" id="backup-reminder" hidden>有新记录尚未导出，点这里备份到“文件” ›</button>
         <div class="card-grid" id="card-grid" aria-live="polite"></div>
       </section>
 
@@ -1142,6 +1152,10 @@
         <div class="page-intro">
           <h1 class="page-title" id="backup-title">数据备份</h1>
           <p>数据只在当前浏览器中，建议定期导出一份备份。</p>
+        </div>
+        <div class="privacy-note" id="offline-info" data-release="offline-1">
+          <strong id="offline-status" role="status">正在检查离线缓存…</strong>
+          <span id="install-tip">已有记录请先导出。用 Safari 分享 → 添加到主屏幕，再联网从桌面打开一次。若记录为空，请导入原备份。</span>
         </div>
         <div class="privacy-note">
           <strong>只保存在这台设备</strong>
@@ -1848,7 +1862,17 @@
         }
       }
 
+      function updateReminder() {
+        try {
+          var exported = JSON.parse(localStorage.getItem(STORAGE_KEY + "-export") || "null");
+          var count = state.history.length + state.fine_wallet.history.length;
+          document.getElementById("backup-reminder").hidden = !count ||
+            (exported && (exported.count === count || Date.now() - exported.time < 7 * 86400000));
+        } catch (_) {}
+      }
+
       function renderAll() {
+        updateReminder();
         renderHome();
         renderHistory();
         renderWallet();
@@ -2000,6 +2024,12 @@
           document.body.appendChild(link);
           link.click();
           link.remove();
+          try {
+            localStorage.setItem(STORAGE_KEY + "-export", JSON.stringify({
+              time: Date.now(), count: state.history.length + state.fine_wallet.history.length
+            }));
+            updateReminder();
+          } catch (_) {}
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
           showToast("备份文件已生成，请妥善保存", "success");
         } catch (error) {
@@ -2029,6 +2059,7 @@
               onConfirm: function () {
                 try {
                   saveState(imported);
+                  localStorage.removeItem(STORAGE_KEY + "-export");
                   closeModal();
                   renderAll();
                   showToast("备份已恢复", "success");
@@ -2075,6 +2106,7 @@
           if (input.value.trim() !== "清空") return;
           try {
             saveState(defaultState());
+            localStorage.removeItem(STORAGE_KEY + "-export");
             closeModal();
             renderAll();
             showToast("全部数据已清空", "success");
@@ -2172,6 +2204,49 @@
             "'": "&#039;"
           }[character];
         });
+      }
+    })();
+  </script>
+  <script>
+    (async function () {
+      const info = document.getElementById('offline-info');
+      const status = document.getElementById('offline-status');
+      const tip = document.getElementById('install-tip');
+      if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+        tip.textContent = '桌面版与 Safari 的记录可能分开保存。若这里为空，请从原页面导出，再在这里导入。离线缓存不能替代备份。';
+      }
+      if (!('serviceWorker' in navigator) || !window.isSecureContext || location.protocol === 'file:') {
+        status.textContent = '请用 Safari 打开 HTTPS 网址来启用离线模式';
+        return;
+      }
+      const sw = navigator.serviceWorker;
+      async function check() {
+        info.removeAttribute('data-ready');
+        try {
+          if (!sw.controller) throw Error();
+          const scope = new URL('./', location.href).href;
+          const key = 'wife-card-system:' + scope + ':' + info.dataset.release;
+          if (!await caches.match(scope + 'index.html', {cacheName: key})) throw Error();
+          info.setAttribute('data-ready', '');
+          status.textContent = '✓ 离线已就绪 · 可断网打开';
+        } catch (_) {
+          status.textContent = '离线尚未就绪，请联网后重新打开';
+        }
+      }
+      sw.addEventListener('controllerchange', check);
+      window.addEventListener('pageshow', () => { if (sw.controller) check(); });
+      const timer = setTimeout(check, 15000);
+      try {
+        const reg = await sw.register('./sw.js', {updateViaCache: 'none'});
+        if (reg.installing) reg.installing.addEventListener('statechange', event => {
+          if (event.target.state === 'redundant') check();
+        });
+        await sw.ready;
+      } catch (_) {
+        status.textContent = '离线安装失败，请联网后重试';
+      } finally {
+        clearTimeout(timer);
+        await check();
       }
     })();
   </script>
