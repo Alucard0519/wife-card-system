@@ -1,6 +1,6 @@
 // Bump the version and page marker together for each offline release.
 const prefix = 'wife-card-system:' + self.registration.scope + ':';
-const version = 'peach-3';
+const version = 'peach-notes-3';
 const nameOfCache = prefix + version;
 const assets = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const absolute = file => new URL(file, self.registration.scope).href;
